@@ -25,6 +25,8 @@ export interface SectionState {
   countryCode: string;
   numbersText: string;
   savedPhones: string[];
+  sentPhones: string[];
+  intervalSeconds: number;
   messageText: string;
   mediaFileName: string;
 }

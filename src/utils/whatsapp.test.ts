@@ -11,6 +11,8 @@ import {
   parseBulkNumbers,
   tokenizeBulkNumbers,
   mergeUniquePhones,
+  resolveSpintax,
+  computeNextSendDelayMs,
 } from './whatsapp';
 
 test('mergeUniquePhones deduplicates and preserves order across saved and new numbers', () => {
@@ -95,12 +97,53 @@ test('interpolateMessage replaces Arabic and English variables with fallback', (
   assert.equal(fallback, 'أهلاً عميلنا العزيز');
 });
 
-test('buildWhatsAppUrl constructs proper wa.me link with encoded text', () => {
+test('buildWhatsAppUrl constructs proper api.whatsapp.com link with encoded text', () => {
   const url = buildWhatsAppUrl('+201012345678', 'مرحباً بكم');
   assert.equal(
     url,
-    'https://wa.me/201012345678?text=' + encodeURIComponent('مرحباً بكم')
+    'https://api.whatsapp.com/send?phone=201012345678&text=' + encodeURIComponent('مرحباً بكم')
   );
+});
+
+test('Egyptian 01 numbers auto-format with 20 prefix regardless of default country code', () => {
+  const res = normalizePhoneNumber('01098765432', '966');
+  assert.equal(res.valid, true);
+  assert.equal(res.normalized, '201098765432');
+});
+
+test('parseBulkNumbers handles 1200+ pasted numbers without dropping unique entries', () => {
+  const list = Array.from({ length: 1200 }, (_, i) => `010${String(10000000 + i)}`).join('\n');
+  const res = parseBulkNumbers(list, '20');
+  assert.equal(res.validPhones.length, 1200);
+  assert.equal(res.invalidTokens.length, 0);
+  assert.equal(res.validPhones[0], '201010000000');
+  assert.equal(res.validPhones[1199], '201010001199');
+});
+
+test('resolveSpintax chooses random variants including nested spintax', () => {
+  const template = '{أهلاً|مرحباً|مساء الخير} بك في {متجرنا|عرض {اليوم|الأسبوع}}';
+  assert.equal(resolveSpintax(template, () => 0), 'أهلاً بك في متجرنا');
+  assert.equal(resolveSpintax(template, () => 0.5), 'مرحباً بك في عرض الأسبوع');
+  assert.equal(resolveSpintax(template, () => 0.99), 'مساء الخير بك في عرض الأسبوع');
+  assert.equal(resolveSpintax('رسالة بدون تنويع {الاسم}', () => 0.5), 'رسالة بدون تنويع {الاسم}');
+});
+
+test('computeNextSendDelayMs applies +/-2s jitter and 2-minute break every 100 messages', () => {
+  const minDelay = computeNextSendDelayMs(10, 1, () => 0);
+  assert.equal(minDelay.isLongBreak, false);
+  assert.equal(minDelay.delayMs, 8000);
+
+  const maxDelay = computeNextSendDelayMs(10, 99, () => 0.999999);
+  assert.equal(maxDelay.isLongBreak, false);
+  assert.equal(maxDelay.delayMs, 12000);
+
+  const hundredBreak = computeNextSendDelayMs(10, 100, () => 0.5);
+  assert.equal(hundredBreak.isLongBreak, true);
+  assert.equal(hundredBreak.delayMs, 120000);
+
+  const twoHundredBreak = computeNextSendDelayMs(15, 200, () => 0);
+  assert.equal(twoHundredBreak.isLongBreak, true);
+  assert.equal(twoHundredBreak.delayMs, 120000);
 });
 
 test('computeCampaignStats calculates accurate totals and percentage', () => {

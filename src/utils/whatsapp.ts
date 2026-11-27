@@ -34,6 +34,8 @@ export function normalizePhoneNumber(
 
   if (digits.startsWith('00')) {
     digits = digits.slice(2);
+  } else if (!hasPlus && digits.startsWith('01') && digits.length === 11) {
+    digits = `20${digits.slice(1)}`;
   } else if (!hasPlus && digits.startsWith('0')) {
     digits = `${cleanCountry}${digits.slice(1)}`;
   } else if (!hasPlus && digits.length <= 10 && !digits.startsWith(cleanCountry)) {
@@ -176,10 +178,61 @@ export function interpolateMessage(
     .replace(/\{ملاحظة\}|\{note\}/gi, note);
 }
 
+export function resolveSpintax(
+  template: string,
+  rng: () => number = Math.random
+): string {
+  let result = String(template || '');
+  const spintaxPattern = /\{([^{}]*\|[^{}]*)\}/g;
+
+  // Iteratively resolve innermost spintax blocks to support nested choices
+  let guard = 0;
+  while (spintaxPattern.test(result) && guard < 20) {
+    spintaxPattern.lastIndex = 0;
+    result = result.replace(spintaxPattern, (_full, group: string) => {
+      const options = group.split('|');
+      const idx = Math.min(
+        options.length - 1,
+        Math.max(0, Math.floor(rng() * options.length))
+      );
+      return options[idx] ?? '';
+    });
+    guard++;
+  }
+
+  return result;
+}
+
+export interface SendDelayResult {
+  delayMs: number;
+  isLongBreak: boolean;
+}
+
+export function computeNextSendDelayMs(
+  baseSeconds: number,
+  sentCountAfterCurrent: number,
+  rng: () => number = Math.random
+): SendDelayResult {
+  if (sentCountAfterCurrent > 0 && sentCountAfterCurrent % 100 === 0) {
+    return {
+      delayMs: 120_000,
+      isLongBreak: true,
+    };
+  }
+
+  const safeBase = Number.isFinite(baseSeconds) && baseSeconds >= 3 ? baseSeconds : 10;
+  const jitterSeconds = rng() * 4 - 2; // +/- 2 seconds
+  const delayMs = Math.max(1000, Math.round((safeBase + jitterSeconds) * 1000));
+  return {
+    delayMs,
+    isLongBreak: false,
+  };
+}
+
 export function buildWhatsAppUrl(normalizedPhone: string, message: string): string {
   const digits = toWesternDigits(normalizedPhone).replace(/\D/g, '');
   const encodedText = encodeURIComponent(message || '');
-  return `https://wa.me/${digits}?text=${encodedText}`;
+  return `https://api.whatsapp.com/send?phone=${digits}&text=${encodedText}`;
 }
 
 export interface CampaignStats {

@@ -26,6 +26,17 @@ function normalizeSection(
           (p): p is string => typeof p === 'string' && p.trim().length > 0
         )
       : [],
+    sentPhones: Array.isArray(rawSection.sentPhones)
+      ? rawSection.sentPhones.filter(
+          (p): p is string => typeof p === 'string' && p.trim().length > 0
+        )
+      : [],
+    intervalSeconds:
+      typeof rawSection.intervalSeconds === 'number' &&
+      Number.isFinite(rawSection.intervalSeconds) &&
+      rawSection.intervalSeconds >= 3
+        ? rawSection.intervalSeconds
+        : fallback.intervalSeconds,
     messageText:
       typeof rawSection.messageText === 'string' ? rawSection.messageText : '',
     mediaFileName:
@@ -132,6 +143,18 @@ export function useCloudStore() {
           return;
         }
         const normalized = mergeWithDefaults(cloudData as Partial<CloudStoreData>);
+        const currentUpdatedAt = Date.parse(dataRef.current.updatedAt || '');
+        const incomingUpdatedAt = Date.parse(normalized.updatedAt || '');
+        const hasLocalData =
+          Boolean(localStorage.getItem(LOCAL_CACHE_KEY)) &&
+          Number.isFinite(currentUpdatedAt) &&
+          Number.isFinite(incomingUpdatedAt) &&
+          currentUpdatedAt > incomingUpdatedAt;
+
+        if (hasLocalData) {
+          return;
+        }
+
         setData(normalized);
         writeLocalCache(normalized);
         setSyncStatus(navigator.onLine ? 'synced' : 'offline');

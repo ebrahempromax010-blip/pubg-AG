@@ -1,11 +1,10 @@
 import React, { useState } from 'react';
-import { Moon, RotateCcw, Settings, Sun } from 'lucide-react';
+import { Moon, RotateCcw, Sun } from 'lucide-react';
 import { useCloudStore } from './hooks/useCloudStore';
-import type { CloudSettings, SectionKey, SectionState } from './types/campaign';
+import type { SectionKey, SectionState } from './types/campaign';
 import { PWAInstallButton } from './components/PWAInstallButton';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { SectionPage } from './components/SectionPage';
-import { SettingsModal } from './components/SettingsModal';
 
 const BG_IMAGE_PATH = '/src/assets/images/pubg_ag_fashion_bg_1795810902284.jpg';
 
@@ -49,7 +48,6 @@ const WomenIcon: React.FC<{ className?: string }> = ({ className }) => (
 export default function App() {
   const { data, updateStore, reloadFromCloud } = useCloudStore();
   const [activeSection, setActiveSection] = useState<SectionKey | null>(null);
-  const [settingsOpen, setSettingsOpen] = useState(false);
   const [bgFailed, setBgFailed] = useState(false);
 
   const handleToggleDarkMode = () => {
@@ -74,13 +72,6 @@ export default function App() {
     updateStore((prev) => ({
       ...prev,
       [key]: updater(prev[key]),
-    }));
-  };
-
-  const handleSaveSettings = (nextSettings: CloudSettings) => {
-    updateStore((prev) => ({
-      ...prev,
-      settings: nextSettings,
     }));
   };
 
@@ -139,16 +130,6 @@ export default function App() {
 
           <div className="flex items-center gap-2">
             <PWAInstallButton />
-
-            <button
-              type="button"
-              onClick={() => setSettingsOpen(true)}
-              aria-label="الإعدادات"
-              title="الإعدادات"
-              className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-amber-500/20 bg-neutral-900/60 text-amber-400/70 transition-colors hover:border-amber-400 hover:text-amber-300"
-            >
-              <Settings className="h-4 w-4" aria-hidden="true" />
-            </button>
           </div>
         </div>
       </header>
@@ -203,20 +184,11 @@ export default function App() {
             sectionKey={activeSection}
             title={activeSection === 'men' ? 'راسل الرجال' : 'راسل النساء'}
             section={data[activeSection]}
-            settings={data.settings}
             onUpdateSection={(updater) => handleUpdateSection(activeSection, updater)}
             onBack={() => setActiveSection(null)}
-            onOpenSettings={() => setSettingsOpen(true)}
           />
         )}
       </main>
-
-      <SettingsModal
-        isOpen={settingsOpen}
-        settings={data.settings}
-        onSaveSettings={handleSaveSettings}
-        onClose={() => setSettingsOpen(false)}
-      />
 
       <OfflineIndicator />
     </div>
