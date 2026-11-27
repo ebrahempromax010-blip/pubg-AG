@@ -5,9 +5,11 @@ import {
   CheckCircle2,
   Clock,
   ExternalLink,
+  FileUp,
   Pause,
   Play,
   RotateCcw,
+  Share2,
   Trash2,
   X,
   XCircle,
@@ -21,6 +23,17 @@ import {
   resolveSpintax,
   tokenizeBulkNumbers,
 } from '../utils/whatsapp';
+import {
+  canShareFiles,
+  clearSectionMediaFile,
+  copyImageFileToClipboard,
+  formatMediaSize,
+  isImageFile,
+  isVideoFile,
+  loadSectionMediaFile,
+  saveSectionMediaFile,
+  shareMediaWithText,
+} from '../utils/media';
 
 interface SectionPageProps {
   sectionKey: SectionKey;
@@ -71,8 +84,11 @@ export const SectionPage: React.FC<SectionPageProps> = ({
   onBack,
 }) => {
   const [isSending, setIsSending] = useState(false);
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [currentPhone, setCurrentPhone] = useState('');
   const [lastUrl, setLastUrl] = useState('');
+  const [lastVariedMessage, setLastVariedMessage] = useState('');
+  const [mediaClipboardCopied, setMediaClipboardCopied] = useState(false);
   const [waitStatus, setWaitStatus] = useState<{
     remainingSeconds: number;
     isLongBreak: boolean;
@@ -83,12 +99,19 @@ export const SectionPage: React.FC<SectionPageProps> = ({
 
   const cancelRef = useRef(false);
   const backdropRef = useRef<HTMLDivElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
+    let active = true;
+    loadSectionMediaFile(sectionKey).then((storedFile) => {
+      if (!active) return;
+      setSelectedFile(storedFile);
+    });
     return () => {
+      active = false;
       cancelRef.current = true;
     };
-  }, []);
+  }, [sectionKey]);
 
   const deferredNumbersText = useDeferredValue(section.numbersText);
   const countryCode = section.countryCode || '20';
@@ -191,6 +214,44 @@ export const SectionPage: React.FC<SectionPageProps> = ({
     setSendError(null);
   };
 
+  const handleFilePick = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setSelectedFile(file);
+    setMediaClipboardCopied(false);
+    void saveSectionMediaFile(sectionKey, file);
+    if (isImageFile(file)) {
+      void copyImageFileToClipboard(file).then((ok) => {
+        if (ok) setMediaClipboardCopied(true);
+      });
+    }
+    onUpdateSection((prev) => ({
+      ...prev,
+      mediaFileName: file.name,
+    }));
+    setSendError(null);
+    e.target.value = '';
+  };
+
+  const handleClearMedia = () => {
+    setSelectedFile(null);
+    setMediaClipboardCopied(false);
+    void clearSectionMediaFile(sectionKey);
+    onUpdateSection((prev) => ({
+      ...prev,
+      mediaFileName: '',
+    }));
+  };
+
+  const handleShareAttachedMedia = async (customText?: string) => {
+    if (!selectedFile) return;
+    const textToShare = resolveSpintax(customText ?? section.messageText);
+    const shared = await shareMediaWithText([selectedFile], textToShare);
+    if (!shared) {
+      setSendError('متصفح هذا الجهاز لا يدعم المشاركة المباشرة للملفات. يمكنك إرسال الملف يدوياً داخل المحادثة.');
+    }
+  };
+
   const handlePauseSending = () => {
     cancelRef.current = true;
     setIsSending(false);
@@ -230,8 +291,9 @@ export const SectionPage: React.FC<SectionPageProps> = ({
       return;
     }
 
-    if (!section.messageText.trim()) {
-      setSendError('اكتب نص الرسالة أولاً قبل بدء الإرسال.');
+    const hasMedia = Boolean(selectedFile || section.mediaFileName);
+    if (!section.messageText.trim() && !hasMedia) {
+      setSendError('اكتب نص الرسالة أو اختر صورة أو فيديو من الهاتف قبل بدء الإرسال.');
       return;
     }
 
@@ -269,6 +331,13 @@ export const SectionPage: React.FC<SectionPageProps> = ({
 
       setCurrentPhone(`+${phone}`);
       setLastUrl(url);
+      setLastVariedMessage(variedMessage);
+
+      if (selectedFile && isImageFile(selectedFile)) {
+        void copyImageFileToClipboard(selectedFile).then((ok) => {
+          if (ok) setMediaClipboardCopied(true);
+        });
+      }
 
       openDirectWhatsAppLink(url);
 
@@ -481,6 +550,83 @@ export const SectionPage: React.FC<SectionPageProps> = ({
           </div>
         </div>
 
+        {/* 1b. Phone Image/Video Picker (Filename Only — No Preview) */}
+        <div className="rounded-xl border border-neutral-200 bg-neutral-50 p-3.5 dark:border-amber-500/20 dark:bg-neutral-900/70">
+          <input
+            ref={fileInputRef}
+            id={`media-input-${sectionKey}`}
+            type="file"
+            accept="image/*,video/*"
+            onChange={handleFilePick}
+            className="hidden"
+          />
+
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-amber-500/40 bg-amber-50 px-4 py-2 text-xs font-bold text-amber-900 transition-colors hover:bg-amber-100 dark:bg-neutral-950 dark:text-amber-300 dark:hover:bg-neutral-800"
+            >
+              <FileUp className="h-4 w-4" aria-hidden="true" />
+              <span>اختيار صورة أو فيديو من الهاتف</span>
+            </button>
+
+            {(selectedFile || section.mediaFileName) && (
+              <div className="flex flex-wrap items-center gap-2">
+                <div
+                  data-testid="selected-media-badge"
+                  className="inline-flex items-center gap-2 rounded-xl border border-neutral-300 bg-white px-3 py-1.5 text-xs font-semibold text-neutral-800 dark:border-amber-500/30 dark:bg-neutral-950 dark:text-neutral-100"
+                >
+                  <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-bold text-amber-700 dark:text-amber-300">
+                    {selectedFile
+                      ? isVideoFile(selectedFile)
+                        ? 'فيديو'
+                        : 'صورة'
+                      : 'ملف'}
+                  </span>
+                  <span className="max-w-[180px] truncate font-mono-nums" dir="ltr">
+                    {selectedFile?.name || section.mediaFileName}
+                  </span>
+                  {selectedFile && (
+                    <span className="font-mono-nums text-[10px] text-neutral-400" dir="ltr">
+                      ({formatMediaSize(selectedFile.size)})
+                    </span>
+                  )}
+                  <button
+                    type="button"
+                    onClick={handleClearMedia}
+                    aria-label="إزالة الملف"
+                    className="text-neutral-400 hover:text-red-500"
+                  >
+                    <X className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                </div>
+
+                {selectedFile && canShareFiles([selectedFile]) && (
+                  <button
+                    type="button"
+                    onClick={() => void handleShareAttachedMedia()}
+                    className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-emerald-500/40 bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-800 transition-colors hover:bg-emerald-100 dark:bg-emerald-950/40 dark:text-emerald-300"
+                  >
+                    <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>مشاركة مع النص في واتساب</span>
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+
+          {(selectedFile || section.mediaFileName) && (
+            <p className="mt-2 text-[11px] text-neutral-500 dark:text-neutral-400">
+              {selectedFile && isImageFile(selectedFile)
+                ? mediaClipboardCopied
+                  ? 'تم نسخ الصورة تلقائياً للحافظة — جاهزة للصق داخل محادثة واتساب.'
+                  : 'سيتم نسخ الصورة للحافظة تلقائياً أثناء الإرسال للصقها في واتساب.'
+                : 'الملف محفوظ مع الإرسال ويمكن مشاركته مباشرة عبر تطبيق واتساب على الهاتف.'}
+            </p>
+          )}
+        </div>
+
         {/* 2. Message Textarea with Spintax Support */}
         <div>
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -597,17 +743,30 @@ export const SectionPage: React.FC<SectionPageProps> = ({
                 )}
               </span>
 
-              {lastUrl && (
-                <a
-                  href={lastUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 text-emerald-700 underline hover:text-emerald-600 dark:text-emerald-400"
-                >
-                  <span>فتح الرابط يدوياً</span>
-                  <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-                </a>
-              )}
+              <div className="flex flex-wrap items-center gap-3">
+                {selectedFile && canShareFiles([selectedFile]) && (
+                  <button
+                    type="button"
+                    onClick={() => void handleShareAttachedMedia(lastVariedMessage)}
+                    className="inline-flex items-center gap-1 text-amber-700 underline hover:text-amber-600 dark:text-amber-300"
+                  >
+                    <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>إرسال الملف</span>
+                  </button>
+                )}
+
+                {lastUrl && (
+                  <a
+                    href={lastUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 text-emerald-700 underline hover:text-emerald-600 dark:text-emerald-400"
+                  >
+                    <span>فتح الرابط يدوياً</span>
+                    <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                  </a>
+                )}
+              </div>
             </div>
           </div>
         )}
