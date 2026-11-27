@@ -220,7 +220,7 @@ export function computeNextSendDelayMs(
     };
   }
 
-  const safeBase = Number.isFinite(baseSeconds) && baseSeconds >= 3 ? baseSeconds : 10;
+  const safeBase = Number.isFinite(baseSeconds) && baseSeconds >= 2 ? baseSeconds : 8;
   const jitterSeconds = rng() * 4 - 2; // +/- 2 seconds
   const delayMs = Math.max(1000, Math.round((safeBase + jitterSeconds) * 1000));
   return {

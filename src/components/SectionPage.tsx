@@ -31,8 +31,11 @@ interface SectionPageProps {
 }
 
 const INTERVAL_OPTIONS = [
+  { value: 3, label: '3 ثواني (± 2 ثانية عشوائي)' },
   { value: 5, label: '5 ثواني (± 2 ثانية عشوائي)' },
-  { value: 10, label: '10 ثواني (± 2 ثانية عشوائي) — الافتراضي' },
+  { value: 8, label: '8 ثواني (± 2 ثانية عشوائي) — الافتراضي' },
+  { value: 10, label: '10 ثواني (± 2 ثانية عشوائي)' },
+  { value: 12, label: '12 ثانية (± 2 ثانية عشوائي)' },
   { value: 15, label: '15 ثانية (± 2 ثانية عشوائي)' },
   { value: 20, label: '20 ثانية (± 2 ثانية عشوائي)' },
   { value: 30, label: '30 ثانية (± 2 ثانية عشوائي)' },
@@ -104,7 +107,7 @@ export const SectionPage: React.FC<SectionPageProps> = ({
 
   const savedPhones = section.savedPhones || [];
   const sentPhones = section.sentPhones || [];
-  const intervalSeconds = section.intervalSeconds || 10;
+  const intervalSeconds = section.intervalSeconds || 8;
 
   const allTargetPhones = useMemo(
     () => mergeUniquePhones(savedPhones, parsed.validPhones),
@@ -522,7 +525,7 @@ export const SectionPage: React.FC<SectionPageProps> = ({
               value={intervalSeconds}
               disabled={isSending}
               onChange={(e) => {
-                const nextVal = Number(e.target.value) || 10;
+                const nextVal = Number(e.target.value) || 8;
                 onUpdateSection((prev) => ({
                   ...prev,
                   intervalSeconds: nextVal,
@@ -538,7 +541,7 @@ export const SectionPage: React.FC<SectionPageProps> = ({
             </select>
           </div>
           <p className="mt-2 text-[11px] text-neutral-500 dark:text-neutral-400">
-            يُضاف عشوائياً ±2 ثانية لكل رسالة، مع استراحة تلقائية لمدة دقيقتين بعد كل 100 رسالة لتجنب الحظر.
+            الفاصل الافتراضي 8 ثواني (قابل للتعديل) لإعطاء فرصة لتطبيق MacroDroid للإرسال والعودة، مع ±2 ثانية عشوائي واستراحة دقيقتين بعد كل 100 رسالة.
           </p>
         </div>
 

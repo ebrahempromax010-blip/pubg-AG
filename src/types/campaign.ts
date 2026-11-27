@@ -33,8 +33,6 @@ export interface SectionState {
 
 export interface CloudSettings {
   darkMode: boolean;
-  serverUrl: string;
-  apiKey: string;
 }
 
 export interface CloudStoreData {

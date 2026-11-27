@@ -34,7 +34,7 @@ function normalizeSection(
     intervalSeconds:
       typeof rawSection.intervalSeconds === 'number' &&
       Number.isFinite(rawSection.intervalSeconds) &&
-      rawSection.intervalSeconds >= 3
+      rawSection.intervalSeconds >= 2
         ? rawSection.intervalSeconds
         : fallback.intervalSeconds,
     messageText:
@@ -46,12 +46,15 @@ function normalizeSection(
 
 function mergeWithDefaults(raw: Partial<CloudStoreData> | null | undefined): CloudStoreData {
   if (!raw || typeof raw !== 'object') return DEFAULT_SEED_DATA;
+  const rawSettings = raw.settings as Partial<CloudStoreData['settings']> | undefined;
   return {
     men: normalizeSection(raw.men, DEFAULT_SEED_DATA.men),
     women: normalizeSection(raw.women, DEFAULT_SEED_DATA.women),
     settings: {
-      ...DEFAULT_SEED_DATA.settings,
-      ...(raw.settings && typeof raw.settings === 'object' ? raw.settings : {}),
+      darkMode:
+        rawSettings && typeof rawSettings.darkMode === 'boolean'
+          ? rawSettings.darkMode
+          : DEFAULT_SEED_DATA.settings.darkMode,
     },
     updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : new Date().toISOString(),
   };
