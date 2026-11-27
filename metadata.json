@@ -1,0 +1,6 @@
+{
+  "name": "راسل - حملات واتساب الجماعية",
+  "description": "تطبيق ويب تقدمي لإرسال وإدارة حملات واتساب الجماعية بضغطة زر مع مزامنة لحظية عبر السحابة.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
